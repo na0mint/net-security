@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Профиль')}"><title>Профиль</title></head>
+<body>
+<header th:replace="~{layout :: header('profile')}"></header>
+<main class="container">
+    <section class="hero">
+        <h1>Профиль</h1>
+        <p>Сведения об учётной записи получены из проверенного ID Token.</p>
+    </section>
+    <dl class="details">
+        <div><dt>Имя пользователя</dt><dd th:text="${username}">student</dd></div>
+        <div><dt>Роль</dt><dd><code>reader</code></dd></div>
+        <div><dt>Издатель токена</dt><dd><code th:text="${issuer}">Keycloak</code></dd></div>
+    </dl>
+</main>
+</body>
+</html>

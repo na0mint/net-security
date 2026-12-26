@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Доступ запрещён')}"><title>Доступ запрещён</title></head>
+<body>
+<header th:replace="~{layout :: header('')}"></header>
+<main class="container">
+    <section class="hero">
+        <p class="error-code">HTTP 403</p>
+        <h1>Доступ запрещён</h1>
+        <p>Вход выполнен, но для этой страницы требуется роль <code>reader</code>.</p>
+        <a class="button primary" th:href="@{/}">Вернуться на главную</a>
+    </section>
+</main>
+</body>
+</html>

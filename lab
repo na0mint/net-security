@@ -1,0 +1,109 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+
+origin=http://10.77.0.1:8080
+proxy=http://127.0.0.1:18888
+
+compose() {
+    docker compose --env-file .lab.env "$@"
+}
+
+client() {
+    compose exec -T vpn-client "$@"
+}
+
+vpn_on() {
+    client sh -ec 'wg show wg0 >/dev/null 2>&1 || wg-quick up wg0'
+}
+
+vpn_off() {
+    client sh -ec 'if wg show wg0 >/dev/null 2>&1; then wg-quick down wg0; fi'
+}
+
+case "${1:-}" in
+    up)
+        if [ ! -f .lab.env ]; then
+            umask 077
+            oauth_secret=$(openssl rand -hex 32)
+            student_password=$(openssl rand -hex 12)
+            guest_password=$(openssl rand -hex 12)
+            env_file=$(mktemp .lab.env.XXXXXX)
+            printf 'LAB_OAUTH_SECRET=%s\nLAB_STUDENT_PASSWORD=%s\nLAB_GUEST_PASSWORD=%s\n' \
+                "$oauth_secret" "$student_password" "$guest_password" > "$env_file"
+            mv "$env_file" .lab.env
+        fi
+        compose up -d --build
+        vpn_on
+        attempts=0
+        until client curl -fsS --max-time 3 "$origin/" >/dev/null 2>&1 &&
+              client curl -fsS --max-time 3 "$origin/idp/realms/vpn-lab/.well-known/openid-configuration" >/dev/null 2>&1; do
+            attempts=$((attempts + 1))
+            if [ "$attempts" -ge 60 ]; then
+                compose ps
+                printf '%s\n' 'The application or Keycloak is still unavailable. Run ./lab logs.' >&2
+                exit 1
+            fi
+            sleep 2
+        done
+        printf 'Application: %s\nBrowser HTTP proxy: %s\nDemo credentials: ./lab credentials\n' "$origin" "$proxy"
+        ;;
+    vpn-on) vpn_on ;;
+    vpn-off) vpn_off ;;
+    credentials)
+        awk -F= '/^LAB_STUDENT_PASSWORD=/{print "student / " $2} /^LAB_GUEST_PASSWORD=/{print "guest / " $2}' .lab.env
+        ;;
+    status)
+        compose ps
+        printf '\nServer WireGuard\n'
+        compose exec -T vpn-server wg show
+        printf '\nClient WireGuard and route\n'
+        client wg show
+        client ip route show exact 10.77.0.1/32
+        ;;
+    check)
+        vpn_on
+        trap 'vpn_on >/dev/null 2>&1 || true' EXIT
+        printf 'VPN on; home: '
+        curl --noproxy '' -x "$proxy" -fsS --max-time 5 -o /dev/null -w '%{http_code}\n' "$origin/"
+        printf 'VPN on; anonymous /network: '
+        code=$(curl --noproxy '' -x "$proxy" -sS --max-time 5 -o /dev/null -w '%{http_code}' "$origin/network")
+        printf '%s\n' "$code"
+        test "$code" = 302
+        printf 'Transport IP 172.30.77.2:8080: '
+        if client curl -fsS --max-time 3 http://172.30.77.2:8080/ >/dev/null 2>&1; then
+            printf '%s\n' 'UNEXPECTED HTTP access' >&2
+            exit 1
+        fi
+        printf '%s\n' 'unreachable'
+        vpn_off >/dev/null 2>&1
+        printf 'VPN off; route: '
+        client ip route show exact 10.77.0.1/32
+        printf 'VPN off; direct HTTP from client: '
+        if client curl -fsS --max-time 3 "$origin/" >/dev/null 2>&1; then
+            printf '%s\n' 'UNEXPECTED HTTP access' >&2
+            exit 1
+        fi
+        printf '%s\n' 'unreachable'
+        printf 'VPN off; TCP via transport route to tunnel IP: '
+        client sh -ec '
+            ip route add 10.77.0.1/32 via 172.30.77.2
+            trap "ip route del 10.77.0.1/32 via 172.30.77.2" EXIT
+            result=0
+            curl -fsS --max-time 3 http://10.77.0.1:8080/ >/dev/null 2>&1 || result=$?
+            test "$result" = 28
+        '
+        printf '%s\n' 'blocked (timeout)'
+        printf 'VPN off; browser proxy: '
+        code=$(curl --noproxy '' -x "$proxy" -sS --max-time 5 -o /dev/null -w '%{http_code}' "$origin/")
+        printf '%s\n' "$code"
+        case "$code" in 5??) ;; *) exit 1 ;; esac
+        vpn_on >/dev/null 2>&1
+        trap - EXIT
+        printf 'VPN restored; home: '
+        curl --noproxy '' -x "$proxy" -fsS --max-time 5 -o /dev/null -w '%{http_code}\n' "$origin/"
+        ;;
+    logs) compose logs --tail=80 web keycloak vpn-server vpn-client ;;
+    down) compose down ;;
+    *) printf '%s\n' 'Usage: ./lab {up|down|vpn-on|vpn-off|credentials|check|status|logs}' >&2; exit 2 ;;
+esac

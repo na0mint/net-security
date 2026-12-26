@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Стенд')}"><title>Стенд</title></head>
+<body>
+<header th:replace="~{layout :: header('network')}"></header>
+<main class="container">
+    <section class="hero">
+        <h1>Стенд</h1>
+        <p>WireGuard доставляет запрос на шлюз. Spring Security проверяет сессию и роль пользователя перед открытием страницы.</p>
+    </section>
+    <dl class="details">
+        <div><dt>VPN-клиент</dt><dd><code>10.77.0.2</code></dd></div>
+        <div><dt>VPN-сервер</dt><dd><code>10.77.0.1</code></dd></div>
+        <div><dt>Веб-шлюз</dt><dd><code>http://10.77.0.1:8080</code></dd></div>
+        <div><dt>Транспорт VPN</dt><dd><code>UDP 51820</code></dd></div>
+    </dl>
+</main>
+</body>
+</html>

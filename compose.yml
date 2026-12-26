@@ -1,0 +1,88 @@
+name: net-security
+
+services:
+  vpn-keys:
+    build: ./vpn
+    image: net-security-vpn:local
+    command: ["prepare-keys"]
+    network_mode: none
+    volumes:
+      - server-keys:/keys/server
+      - client-keys:/keys/client
+
+  vpn-server:
+    image: net-security-vpn:local
+    pull_policy: never
+    command: ["run-server"]
+    cap_add: [NET_ADMIN]
+    depends_on:
+      vpn-keys:
+        condition: service_completed_successfully
+    volumes:
+      - server-keys:/etc/wireguard:ro
+    networks:
+      transport:
+        ipv4_address: 172.30.77.2
+      backend:
+        ipv4_address: 172.30.78.2
+    healthcheck:
+      test: [CMD-SHELL, "wg show wg0 >/dev/null && ss -H -ltn 'sport = :8080' | grep -q '10.77.0.1:8080'"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  vpn-client:
+    image: net-security-vpn:local
+    pull_policy: never
+    command: ["run-client"]
+    cap_add: [NET_ADMIN]
+    depends_on:
+      vpn-keys:
+        condition: service_completed_successfully
+      vpn-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18888:8888"
+    volumes:
+      - client-keys:/etc/wireguard:ro
+    networks:
+      transport:
+        ipv4_address: 172.30.77.3
+
+  web:
+    build: .
+    environment:
+      LAB_OAUTH_SECRET: ${LAB_OAUTH_SECRET:?Run ./lab up}
+    networks: [backend]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HTTP_RELATIVE_PATH: /idp
+      KC_HOSTNAME: http://10.77.0.1:8080/idp
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: 172.30.78.2
+      LAB_OAUTH_SECRET: ${LAB_OAUTH_SECRET:?Run ./lab up}
+      LAB_STUDENT_PASSWORD: ${LAB_STUDENT_PASSWORD:?Run ./lab up}
+      LAB_GUEST_PASSWORD: ${LAB_GUEST_PASSWORD:?Run ./lab up}
+    volumes:
+      - ./keycloak/vpn-lab-realm.json:/opt/keycloak/data/import/vpn-lab-realm.json:ro
+    networks: [backend]
+
+networks:
+  transport:
+    ipam:
+      config:
+        - subnet: 172.30.77.0/24
+          ip_range: 172.30.77.128/25
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.78.0/24
+          ip_range: 172.30.78.128/25
+
+volumes:
+  server-keys:
+  client-keys:

@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+umask 077
+
+for peer in server client; do
+    if [ ! -s "/keys/$peer/private" ]; then
+        wg genkey > "/keys/$peer/private.new"
+        mv "/keys/$peer/private.new" "/keys/$peer/private"
+    fi
+    wg pubkey < "/keys/$peer/private" > "/keys/$peer/public"
+done
+
+cat > /keys/server/wg0.conf.new <<CONFIG
+[Interface]
+Address = 10.77.0.1/32
+ListenPort = 51820
+PrivateKey = $(cat /keys/server/private)
+
+[Peer]
+PublicKey = $(cat /keys/client/public)
+AllowedIPs = 10.77.0.2/32
+CONFIG
+mv /keys/server/wg0.conf.new /keys/server/wg0.conf
+
+cat > /keys/client/wg0.conf.new <<CONFIG
+[Interface]
+Address = 10.77.0.2/32
+PrivateKey = $(cat /keys/client/private)
+
+[Peer]
+PublicKey = $(cat /keys/server/public)
+Endpoint = 172.30.77.2:51820
+AllowedIPs = 10.77.0.1/32
+PersistentKeepalive = 25
+CONFIG
+mv /keys/client/wg0.conf.new /keys/client/wg0.conf

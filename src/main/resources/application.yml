@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: net-security
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: LABSESSION
+        http-only: true
+        same-site: lax
+lab:
+  public-origin: http://10.77.0.1:8080
+  keycloak-internal-url: http://keycloak:8080
+  oauth-client-secret: ${LAB_OAUTH_SECRET}

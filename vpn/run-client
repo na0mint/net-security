@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Block this target when the lower-metric route via wg0 is absent.
+ip route replace prohibit 10.77.0.1/32 metric 200
+wg-quick up wg0
+exec tinyproxy -d -c /etc/tinyproxy/tinyproxy.conf

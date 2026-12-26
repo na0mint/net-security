@@ -1,0 +1,70 @@
+{
+  "realm": "vpn-lab",
+  "displayName": "Закрытая сеть",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {"name": "reader", "description": "Доступ к защищённым страницам лаборатории"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "vpn-web",
+      "name": "Закрытая сеть · Spring",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${LAB_OAUTH_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://10.77.0.1:8080/login/oauth2/code/keycloak"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://10.77.0.1:8080/"
+      },
+      "protocolMappers": [
+        {
+          "name": "lab-realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "lab_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "student",
+      "enabled": true,
+      "firstName": "Lab",
+      "lastName": "Student",
+      "email": "student@example.invalid",
+      "emailVerified": true,
+      "realmRoles": ["reader"],
+      "credentials": [{"type": "password", "value": "${LAB_STUDENT_PASSWORD}", "temporary": false}]
+    },
+    {
+      "username": "guest",
+      "enabled": true,
+      "firstName": "Lab",
+      "lastName": "Guest",
+      "email": "guest@example.invalid",
+      "emailVerified": true,
+      "credentials": [{"type": "password", "value": "${LAB_GUEST_PASSWORD}", "temporary": false}]
+    }
+  ]
+}

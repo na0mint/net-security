@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+wg-quick up wg0
+# Linux can deliver traffic to local addresses on other interfaces by default.
+iptables -A INPUT -d 10.77.0.1 -p tcp --dport 8080 ! -i wg0 -j DROP
+exec nginx -c /etc/nginx/gateway.conf -g 'daemon off;'

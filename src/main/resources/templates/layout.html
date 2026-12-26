@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · Закрытая сеть|">Закрытая сеть</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<header th:fragment="header(active)" class="site-header">
+    <div class="container header-inner">
+        <a class="wordmark" th:href="@{/}"><span class="mark" aria-hidden="true"></span>Закрытая сеть</a>
+        <nav aria-label="Разделы приложения">
+            <a th:href="@{/}" th:attr="aria-current=${active == 'home' ? 'page' : null}">Главная</a>
+            <a th:href="@{/network}" th:attr="aria-current=${active == 'network' ? 'page' : null}">Стенд</a>
+            <a th:href="@{/profile}" th:attr="aria-current=${active == 'profile' ? 'page' : null}">Профиль</a>
+        </nav>
+        <div class="account">
+            <a th:if="${currentUser == null}" class="button secondary" th:href="@{/oauth2/authorization/keycloak}">Войти</a>
+            <form th:if="${currentUser != null}" method="post" th:action="@{/logout}">
+                <span class="username" th:text="${currentUser}">student</span>
+                <button class="button secondary" type="submit">Выйти</button>
+            </form>
+        </div>
+    </div>
+</header>
+</body>
+</html>
